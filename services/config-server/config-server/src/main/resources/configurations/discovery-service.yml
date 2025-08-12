@@ -1,0 +1,50 @@
+# ===============================================
+# = FICHIER DE CONFIGURATION POUR DISCOVERY-SERVICE (FORMAT YAML)
+# ===============================================
+
+# --- Identification de l'application et port ---
+spring:
+  application:
+    name: discovery-service
+server:
+  port: 8761
+
+# --- Configuration Eureka ---
+eureka:
+  # Identifiants pour l'accès et l'authentification des clients
+  username: admin
+  password: admin123 # NOTE: Utiliser des secrets en production
+
+  client:
+    # Le serveur ne s'enregistre pas lui-même
+    register-with-eureka: false
+    # Le serveur n'a pas besoin de récupérer le registre (il le crée)
+    fetch-registry: false
+    service-url:
+      # URL que les clients utiliseront pour trouver ce serveur Eureka
+      defaultZone: http://${eureka.username}:${eureka.password}@discovery-service:${server.port}/eureka/
+
+  server:
+    # Désactivé en dev pour purger rapidement les instances inactives. À activer en production.
+    enable-self-preservation: false
+    # Intervalle (ms ) pour purger les instances inactives
+    eviction-interval-timer-in-ms: 5000
+
+# --- Endpoints Spring Boot Actuator ---
+management:
+  endpoints:
+    web:
+      exposure:
+        # Expose les endpoints pour la santé, les métriques et la gestion
+        include: health,info,prometheus,metrics,eureka
+  endpoint:
+    health:
+      show-details: always
+
+# --- Logging ---
+logging:
+  level:
+    com.netflix.eureka: DEBUG
+    com.netflix.discovery: DEBUG
+    org.springframework.cloud: INFO
+    root: INFO

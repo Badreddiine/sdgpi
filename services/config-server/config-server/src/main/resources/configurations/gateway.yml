@@ -1,0 +1,195 @@
+# ===============================================
+# = FICHIER DE CONFIGURATION POUR API GATEWAY
+# ===============================================
+
+server:
+  port: 8080
+  error:
+    whitelabel:
+      enabled: true
+    include-message: always
+    include-binding-errors: always
+    include-stacktrace: on_param
+    include-exception: false
+
+spring:
+  application:
+    name: gateway
+  main:
+    web-application-type: reactive
+    allow-circular-references: false
+  profiles:
+    active: docker
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: UTC
+  codec:
+    max-in-memory-size: 2MB
+  webflux:
+    multipart:
+      max-in-memory-size: 2MB
+      max-disk-usage-per-part: 20MB
+
+  # --- Configuration de la sécurité ---
+  security:
+    user: # Utilisateur de base pour les endpoints actuator
+      name: admin
+      password: admin123
+      roles: ACTUATOR
+    oauth2:
+      # Configuration du Gateway en tant que Resource Server (valide les JWT)
+      resourceserver:
+        jwt:
+          issuer-uri: http://keycloak:8080/realms/auth-service-realm
+          jwk-set-uri: http://keycloak:8080/realms/auth-service-realm/protocol/openid-connect/certs
+          audiences: account,frontend-client,gateway-client
+      # Configuration du Gateway en tant que Client (pour le flux de login )
+      client:
+        registration:
+          keycloak:
+            provider: keycloak
+            client-id: frontend-client # Assurez-vous que ce client existe dans Keycloak
+            authorization-grant-type: authorization_code
+            scope: openid,profile,email
+            redirect-uri: http://localhost:4200/login/oauth2/code/keycloak
+        provider:
+          keycloak:
+            authorization-uri: http://localhost:8181/realms/auth-service-realm/protocol/openid-connect/auth
+            token-uri: http://localhost:8181/realms/auth-service-realm/protocol/openid-connect/token
+            user-info-uri: http://keycloak:8080/realms/auth-service-realm/protocol/openid-connect/userinfo
+            jwk-set-uri: http://keycloak:8080/realms/auth-service-realm/protocol/openid-connect/certs
+            user-name-attribute: preferred_username
+
+  # --- Configuration de Spring Cloud Gateway ---
+  cloud:
+    discovery:
+      enabled: true
+    gateway:
+      enabled: true
+      # Activation de la découverte des services via Eureka
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      # Configuration des en-têtes "X-Forwarded-*"
+      forwarded:
+        enabled: true
+      x-forwarded:
+        enabled: true
+      # Configuration CORS globale
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowed-origins:
+              - "http://localhost:4200"
+              - "http://localhost:8080"
+              - "http://localhost:3000"
+              - "http://localhost:8181"
+            allowed-methods:
+              - "GET"
+              - "POST"
+              - "PUT"
+              - "DELETE"
+              - "OPTIONS"
+              - "PATCH"
+            allowed-headers: "*"
+            allow-credentials: true
+            max-age: 3600
+      # Filtres par défaut appliqués à toutes les routes
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin, REWRITE
+        - AddResponseHeader=X-Response-Gateway, SDSGPI-Gateway
+      # Routes statiques
+      routes:
+        - id: user-service
+          uri: lb://USER-SERVICE
+          predicates: [ Path=/api/users/** ]
+        - id: equipment-service
+          uri: lb://EQUIPMENT-SERVICE
+          predicates: [ Path=/api/equipments/**, /api/alertes/**, /api/donnees-capteur/**, /api/regles-seuil/** ]
+        - id: analysis-service
+          uri: lb://ANALYSIS-SERVICE
+          predicates: [ Path=/api/recommandations/**, /api/metriques/**, /api/rapports/**, /api/modeles/**, /api/tendances/** ]
+        - id: notification-service
+          uri: lb://NOTIFICATION-SERVICE
+          predicates: [ Path=/notification-service/** ]
+        # --- Routes pour l'infrastructure ---
+        - id: eureka-ui
+          uri: http://discovery-service:8761
+          predicates: [ Path=/eureka/** ]
+        - id: keycloak-auth
+          uri: http://keycloak:8080
+          predicates: [ Path=/realms/** ]
+    # Configuration du Load Balancer (remplace Ribbon )
+    loadbalancer:
+      retry:
+        enabled: true
+      health-check:
+        initial-delay: 0s
+        interval: 25s
+
+# --- Configuration du client Eureka ---
+eureka:
+  client:
+    service-url:
+      defaultZone: http://admin:admin123@discovery-service:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+    enabled: true
+  instance:
+    prefer-ip-address: false
+    hostname: gateway
+    instance-id: ${spring.application.name}:${server.port}
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
+    health-check-url-path: /actuator/health
+    status-page-url-path: /actuator/info
+
+# --- Configuration Actuator & Métriques ---
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway,prometheus,metrics,eureka
+      base-path: /actuator
+      cors:
+        allowed-origins: "*"
+        allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+        allowed-headers: "*"
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+    gateway:
+      enabled: true
+    prometheus:
+      enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+    eureka:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      percentiles:
+        http.server.requests: 0.5,0.95,0.99
+
+# --- Configuration du Logging ---
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.security: DEBUG
+    com.netflix.discovery: DEBUG
+    reactor.netty.http.client: DEBUG
+    root: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

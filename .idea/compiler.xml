@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="config-server" />
+        <module name="analysis-service" />
+        <module name="config-service" />
+        <module name="mqtt-service" />
+        <module name="equipement-service" />
+        <module name="notification-microservice" />
+        <module name="incident-service" />
+        <module name="discovery-service" />
+        <module name="gateway" />
+      </profile>
+      <profile name="Annotation profile for User Service" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.30/lombok-1.18.30.jar" />
+        </processorPath>
+        <module name="user-service" />
+      </profile>
+    </annotationProcessing>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="analysis-service" options="-parameters" />
+      <module name="config-server" options="-parameters" />
+      <module name="config-service" options="-parameters" />
+      <module name="discovery-service" options="-parameters" />
+      <module name="equipement-service" options="-parameters" />
+      <module name="gateway" options="-parameters" />
+      <module name="incident-service" options="-parameters -parameters" />
+      <module name="mqtt-service" options="-parameters" />
+      <module name="notification-microservice" options="-parameters -parameters" />
+      <module name="user-service" options="-parameters -parameters" />
+    </option>
+  </component>
+</project>
